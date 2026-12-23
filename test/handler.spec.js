@@ -23,6 +23,25 @@ describe("the endpoint", () => {
 		}
 	});
 
+	it("serves the product's icon where a client looks for one", async () => {
+		const response = await callWorker("/favicon.ico");
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Content-Type")).toBe("image/png");
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		expect(Array.from(bytes.slice(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+	});
+
+	it("answers ChatGPT's domain check with the token alone while one is set, and as an unknown path otherwise", async () => {
+		const unset = await callWorker("/.well-known/openai-apps-challenge");
+		expect(unset.status).toBe(404);
+		expect((await unset.json()).error.code).toBe("NOT_FOUND");
+
+		const set = await callWorker("/.well-known/openai-apps-challenge", {}, { OPENAI_APPS_CHALLENGE: "token-123\n" });
+		expect(set.status).toBe(200);
+		expect(set.headers.get("Content-Type")).toContain("text/plain");
+		expect(await set.text()).toBe("token-123");
+	});
+
 	it("refuses a request without a bearer key before anything reaches the API", async () => {
 		const api = mockApi();
 		for (const headers of [{}, { Authorization: "Basic abc" }, { Authorization: "Bearer" }, { Authorization: "Bearer " }]) {

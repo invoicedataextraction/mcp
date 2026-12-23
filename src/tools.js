@@ -122,10 +122,10 @@ const COLOR = z.enum(["none", "yellow", "orange", "red"]);
 
 const OPTIONS = z
 	.object({
-		exclude_columns: z.array(z.enum(["source_file", "review_needed"])).optional().describe("System columns to leave out of the output files."),
+		exclude_columns: z.array(z.enum(["source_file", "review_needed"])).optional().describe("Which of the two system columns to leave out of the output. Left out, the account's Preferences apply (a new account starts with Source File included and Review Needed left out). A list applies as sent, and an empty list includes both."),
 		output_language: z.string().optional().describe("The language of the Review Needed messages and notes: automatic, or a language code from the reference. Defaults to the account's preference."),
-		review_needed_fill_color: COLOR.optional().describe("XLSX highlight for Review Needed cells. Defaults to the account's preference."),
-		affected_field_fill_color: COLOR.optional().describe("XLSX highlight for the cells a Review Needed warning refers to. Defaults to the account's preference."),
+		review_needed_fill_color: COLOR.optional().describe("XLSX highlight for Review Needed cells. Defaults to orange."),
+		affected_field_fill_color: COLOR.optional().describe("XLSX highlight for the cells a Review Needed warning refers to. Defaults to orange."),
 		send_completion_email: z.boolean().optional().describe("Email the account when this extraction finishes. Default false."),
 		json_typed_values: z.boolean().optional().describe("Default true through this server: numbers as numbers, yes/no fields as booleans, empty cells as null in the rows and the JSON file."),
 		ask_questions: z.boolean().optional().describe("Default true through this server: the extraction can stop and ask when the documents leave something unsettled; the status is then input_required and answer_extraction_questions continues it. Set false only when the owner has said so."),

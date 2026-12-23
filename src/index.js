@@ -16,6 +16,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { createApiClient } from "./api.js";
 import { authorize, callback, handoff, AUTHORIZE_PATH, CALLBACK_PATH, HANDOFF_PATH, reportUnreturned } from "./connect.js";
+import { ICON_PNG_BASE64 } from "./icon.js";
 import { registerTools, SERVER_INSTRUCTIONS, SERVER_NAME } from "./tools.js";
 import pkg from "../package.json";
 
@@ -25,6 +26,9 @@ const ROUTE = "/mcp";
 const DOCS_URL = "https://invoicedataextraction.com/docs/mcp";
 const KEYS_URL = "https://invoicedataextraction.com/dashboard?view=API";
 const API_KEY_PREFIX = "ide_";
+const ICON_PATH = "/favicon.ico";
+// Where ChatGPT's plugin directory reads a token to confirm who runs this address.
+const OPENAI_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 // A connection is kept while it is used: each refresh moves its expiry this far
 // out. A year, so that an owner who extracts once a quarter or once a year is
 // never asked to sign in again.
@@ -66,6 +70,12 @@ const mcpApi = {
 		),
 };
 
+let iconBytes;
+const icon = () => {
+	iconBytes ??= Uint8Array.from(atob(ICON_PNG_BASE64), (character) => character.charCodeAt(0));
+	return new Response(iconBytes, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+};
+
 // Everything that is not /mcp or the provider's own OAuth endpoints.
 const site = {
 	async fetch(request, env) {
@@ -73,6 +83,13 @@ const site = {
 		if (pathname === AUTHORIZE_PATH) return authorize(request, env);
 		if (pathname === HANDOFF_PATH) return handoff(request, env);
 		if (pathname === CALLBACK_PATH) return callback(request, env);
+		if (pathname === ICON_PATH) return icon();
+		// The token and nothing else, as plain text, while one is set.
+		if (pathname === OPENAI_CHALLENGE_PATH && env.OPENAI_APPS_CHALLENGE) {
+			return new Response(env.OPENAI_APPS_CHALLENGE.trim(), {
+				headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+			});
+		}
 		// Everything else answers with the API's error envelope, never bare text,
 		// as the API does for its unknown paths.
 		return envelope(404, "NOT_FOUND", `Unknown path. The MCP server is served at ${ROUTE}. Documentation: ${DOCS_URL}`);

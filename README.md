@@ -8,7 +8,7 @@ An assistant that connects by signing in needs no key. Add the server's address,
 
 ## Connect your harness
 
-The server is at `https://mcp.invoicedataextraction.com/mcp`, over streamable HTTP. A harness that takes a header sends your API key as a bearer token on every request, `Authorization: Bearer <key>`. Keys are created in the dashboard at https://invoicedataextraction.com/dashboard?view=API; every account includes 50 free pages per month, and no card is needed. The key is a secret: keep it wherever your harness keeps secrets, never in a conversation. The settings below read it from the environment variable `INVOICE_DATA_EXTRACTION_API_KEY`, the name the skill and the SDK docs use. A store that binds a secret to the hosts it may be sent to binds this one to `mcp.invoicedataextraction.com`.
+The server is at `https://mcp.invoicedataextraction.com/mcp`, over streamable HTTP. A harness that takes a header sends your API key as a bearer token on every request, `Authorization: Bearer <key>`. Keys are created in the dashboard at https://invoicedataextraction.com/dashboard?view=API; every account includes 50 free pages per month, and no card is needed. The key is a secret: keep it wherever your harness keeps secrets, never in a conversation. The settings below read it from the environment variable `INVOICE_DATA_EXTRACTION_API_KEY`, the name the skill and the SDK docs use. A store that binds a secret to the hosts it may be sent to binds this one to `mcp.invoicedataextraction.com`. Where your harness has no place for secrets, set that variable in the environment the harness is started from, kept out of anything shared or committed.
 
 The settings below are each harness's own, as its documentation gave them in September 2026. Where your version differs, what it needs is the same: the address, and the key as a bearer header, read from wherever the harness keeps secrets.
 
@@ -19,7 +19,7 @@ claude mcp add --transport http invoice-data-extraction https://mcp.invoicedatae
   --header "Authorization: Bearer $INVOICE_DATA_EXTRACTION_API_KEY"
 ```
 
-Your shell fills in the key when you run it. To share the server with a project without sharing the key, put it in the project's `.mcp.json`, where Claude Code expands the variable itself:
+Your shell fills in the key when you run it. To share the server with a project without sharing the key, put it in the project's `.mcp.json`, where Claude Code expands the variable itself, from the environment it was started in:
 
 ```json
 {
