@@ -260,6 +260,26 @@ describe("submit_extraction", () => {
 		expect(res.isError).toBe(true);
 		expect(body.error.code).toBe("SUBMISSIONS_PAUSED");
 	});
+
+	it("returns the submission id it made with a submission that failed and can be sent again", async () => {
+		const api = mockApi();
+		api.reply(apiError(502, "INTERNAL_ERROR", "The API could not be reached.", { retryable: true }));
+		const { res, body } = await call(api, "submit_extraction", SUBMIT_ARGS);
+		expect(res.isError).toBe(true);
+		expect(body.error.code).toBe("INTERNAL_ERROR");
+		expect(body.submission_id).toMatch(/^sub_[0-9a-f]{16}$/);
+		expect(body.submission_id).toBe(api.calls[0].body.submission_id);
+		expect(body.next_steps).toContain("same submission_id");
+	});
+
+	it("returns the caller's submission id with a refusal, and no advice to send it again when the API says not to", async () => {
+		const api = mockApi();
+		api.reply(apiError(400, "INVALID_INPUT", "Request validation failed. Check details for specific issues."));
+		const { res, body } = await call(api, "submit_extraction", { ...SUBMIT_ARGS, submission_id: "sub_mine" });
+		expect(res.isError).toBe(true);
+		expect(body.submission_id).toBe("sub_mine");
+		expect(body.next_steps).toBeUndefined();
+	});
 });
 
 const COMPLETED = {

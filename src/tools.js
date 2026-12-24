@@ -154,6 +154,15 @@ const submitBody = (args) => ({
 	options: { json_typed_values: true, ask_questions: true, ...(args.options ?? {}) },
 });
 
+// A submission the API refused or could not be reached for goes back with the
+// submission_id it was sent under, which this server makes when the caller
+// gives none: sent again under that id, a submission that did arrive returns
+// its extraction instead of starting, and billing, a second one.
+const SEND_AGAIN_SAME_ID =
+	"To send this submission again, send it with this same submission_id: if the first attempt did reach the service, the same id returns that extraction instead of billing its pages a second time.";
+const submissionFailure = ({ data }, body) =>
+	result({ ...data, submission_id: body.submission_id, ...(data.error?.retryable ? { next_steps: SEND_AGAIN_SAME_ID } : {}) }, true);
+
 const NEXT_STEPS_BY_STATUS = {
 	processing: (data) =>
 		`Still processing (${data.progress ?? 0}%). Call get_extraction with this extraction_id and wait (${DEFAULT_WAIT_SECONDS} seconds is safe in every harness) until the status changes.`,
@@ -172,6 +181,11 @@ const nextStepsFor = (data) => {
 };
 
 export function registerTools(server, api) {
+	// A tool's title is given on the tool and again in its annotations: clients
+	// read a tool's display name from one place or the other.
+	const registerTool = (name, config, handler) =>
+		server.registerTool(name, { ...config, annotations: { title: config.title, ...config.annotations } }, handler);
+
 	// The status of an extraction as a tool result: the API's payload with the
 	// next step beside it, and on completion, when asked, the first page of rows.
 	async function statusResult(response, { extra = {}, withResults = false } = {}) {
@@ -191,7 +205,7 @@ export function registerTools(server, api) {
 		return result(out, data.status === "failed");
 	}
 
-	server.registerTool(
+	registerTool(
 		"get_credits_balance",
 		{
 			title: "Check the credit balance",
@@ -202,7 +216,7 @@ export function registerTools(server, api) {
 		async () => fromApi(await api.call("GET", "/credits/balance")),
 	);
 
-	server.registerTool(
+	registerTool(
 		"create_upload_session",
 		{
 			title: "Create an upload session",
@@ -260,7 +274,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"import_attached_files",
 		{
 			title: "Upload the files attached in this conversation",
@@ -307,7 +321,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"get_upload_part_urls",
 		{
 			title: "Get upload addresses for a file's parts",
@@ -324,7 +338,7 @@ export function registerTools(server, api) {
 			fromApi(await api.call("POST", `/uploads/sessions/${encode(upload_session_id)}/parts`, { body: { file_id, part_numbers } })),
 	);
 
-	server.registerTool(
+	registerTool(
 		"complete_file_uploads",
 		{
 			title: "Complete uploaded files",
@@ -378,7 +392,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"submit_extraction",
 		{
 			title: "Submit an extraction",
@@ -390,7 +404,7 @@ export function registerTools(server, api) {
 		async (args) => {
 			const body = submitBody(args);
 			const submitted = await api.call("POST", "/extractions", { body });
-			if (failed(submitted.data)) return fromApi(submitted);
+			if (failed(submitted.data)) return submissionFailure(submitted, body);
 			return result({
 				...submitted.data,
 				submission_id: body.submission_id,
@@ -399,7 +413,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"run_extraction",
 		{
 			title: "Submit an extraction and wait for it",
@@ -413,7 +427,7 @@ export function registerTools(server, api) {
 		async (args) => {
 			const body = submitBody(args);
 			const submitted = await api.call("POST", "/extractions", { body });
-			if (failed(submitted.data)) return fromApi(submitted);
+			if (failed(submitted.data)) return submissionFailure(submitted, body);
 			const status = await api.call("GET", `/extractions/${encode(submitted.data.extraction_id)}`, {
 				query: { wait: args.wait ?? DEFAULT_WAIT_SECONDS },
 			});
@@ -432,7 +446,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"get_extraction",
 		{
 			title: "Get an extraction's status, waiting for it to change",
@@ -453,7 +467,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"answer_extraction_questions",
 		{
 			title: "Answer the questions an extraction asked",
@@ -479,7 +493,7 @@ export function registerTools(server, api) {
 			statusResult(await api.call("POST", `/extractions/${encode(extraction_id)}/answers`, { query: { scope }, body: { answers } })),
 	);
 
-	server.registerTool(
+	registerTool(
 		"get_extraction_results",
 		{
 			title: "Read the extracted rows",
@@ -500,7 +514,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"get_output_download_url",
 		{
 			title: "Get a download address for an output file",
@@ -525,7 +539,7 @@ export function registerTools(server, api) {
 		},
 	);
 
-	server.registerTool(
+	registerTool(
 		"list_extractions",
 		{
 			title: "List extractions",
@@ -545,7 +559,7 @@ export function registerTools(server, api) {
 		async (query) => fromApi(await api.call("GET", "/extractions", { query })),
 	);
 
-	server.registerTool(
+	registerTool(
 		"cancel_extraction",
 		{
 			title: "Cancel an extraction",

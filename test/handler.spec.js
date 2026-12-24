@@ -90,6 +90,7 @@ describe("discovery and the tool list", () => {
 		);
 		for (const tool of tools) {
 			expect(tool.title, tool.name).toBeTruthy();
+			expect(tool.annotations.title, tool.name).toBe(tool.title);
 			expect(tool.description.length, tool.name).toBeGreaterThan(40);
 			for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
 				expect(typeof tool.annotations?.[hint], `${tool.name}.${hint}`).toBe("boolean");
